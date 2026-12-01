@@ -9,9 +9,13 @@
     // Only /api/* runs the server code; everything else is the static website.
     "run_worker_first": ["/api/*"]
   },
-  // The database. Cloudflare creates it automatically on the first deploy,
-  // and the app creates its own tables the first time it runs.
+  // The database (created in the Cloudflare dashboard). The app creates its own
+  // tables the first time it runs, so there is no SQL to run.
   "d1_databases": [
-    { "binding": "DB" }
+    {
+      "binding": "DB",
+      "database_name": "two-perspectives-db",
+      "database_id": "11756013-8f14-40f1-b66a-278a4eb31f9e"
+    }
   ]
 }
