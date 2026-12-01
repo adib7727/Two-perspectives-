@@ -1,0 +1,17 @@
+{
+  // Cloudflare reads this file when you connect the repo. Nothing to edit here.
+  "name": "two-perspectives",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // Only /api/* runs the server code; everything else is the static website.
+    "run_worker_first": ["/api/*"]
+  },
+  // The database. Cloudflare creates it automatically on the first deploy,
+  // and the app creates its own tables the first time it runs.
+  "d1_databases": [
+    { "binding": "DB" }
+  ]
+}

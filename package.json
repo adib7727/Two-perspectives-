@@ -1,0 +1,15 @@
+{
+  "name": "two-perspectives",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A private website for two people to describe, rate and express opinions about each other.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
+  }
+}
