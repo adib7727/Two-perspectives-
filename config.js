@@ -9,10 +9,10 @@
 // ============================================================================
 
 // The FIRST person uses this code to create their profile.
-export const INITIAL_ACCESS_CODE = "CHANGE-ME-first-person";
+export const INITIAL_ACCESS_CODE = "1234567890";
 
 // The SECOND person uses this code to join. Share it only with them.
-export const INVITATION_CODE = "CHANGE-ME-second-person";
+export const INVITATION_CODE = "11234567890";
 
 // How many days a login stays active on a device.
 export const SESSION_DAYS = 60;
