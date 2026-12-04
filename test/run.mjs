@@ -21,21 +21,24 @@ function check(label, condition, extra) {
 }
 const section = (t) => console.log(`\n• ${t}`);
 
-// Copy the app into a temp folder with REAL access codes so registration is enabled.
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tp-test-"));
-fs.mkdirSync(path.join(tmp, "src"), { recursive: true });
-for (const f of fs.readdirSync(path.join(root, "src"))) fs.copyFileSync(path.join(root, "src", f), path.join(tmp, "src", f));
+// Copy the app into temp folders with chosen access codes (works whatever codes are in config.js).
+function appCopy(first, second) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tp-test-"));
+  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+  for (const f of fs.readdirSync(path.join(root, "src"))) fs.copyFileSync(path.join(root, "src", f), path.join(dir, "src", f));
+  const cfg = fs
+    .readFileSync(path.join(root, "config.js"), "utf8")
+    .replace(/export const INITIAL_ACCESS_CODE = .*;/, `export const INITIAL_ACCESS_CODE = ${JSON.stringify(first)};`)
+    .replace(/export const INVITATION_CODE = .*;/, `export const INVITATION_CODE = ${JSON.stringify(second)};`);
+  fs.writeFileSync(path.join(dir, "config.js"), cfg);
+  return dir;
+}
 const FIRST_CODE = "alpha-first-9";
 const SECOND_CODE = "beta-second-7";
-fs.writeFileSync(
-  path.join(tmp, "config.js"),
-  fs
-    .readFileSync(path.join(root, "config.js"), "utf8")
-    .replace("CHANGE-ME-first-person", FIRST_CODE)
-    .replace("CHANGE-ME-second-person", SECOND_CODE)
-);
+const tmp = appCopy(FIRST_CODE, SECOND_CODE);
+const tmpPlaceholder = appCopy("CHANGE-ME-first-person", "CHANGE-ME-second-person");
 const worker = (await import(pathToFileURL(path.join(tmp, "src/worker.js")).href)).default;
-const placeholderWorker = (await import(pathToFileURL(path.join(root, "src/worker.js")).href)).default;
+const placeholderWorker = (await import(pathToFileURL(path.join(tmpPlaceholder, "src/worker.js")).href)).default;
 const { computeScore } = await import(pathToFileURL(path.join(root, "src/score.js")).href);
 
 // A little "browser": remembers its own cookie.
@@ -326,4 +329,5 @@ check("everything is still saved in the database", r.status === 200 && r.data.ha
 
 console.log(`\n${failed === 0 ? "ALL GOOD" : "PROBLEMS FOUND"} — ${passed} passed, ${failed} failed`);
 fs.rmSync(tmp, { recursive: true, force: true });
+fs.rmSync(tmpPlaceholder, { recursive: true, force: true });
 process.exit(failed === 0 ? 0 : 1);
