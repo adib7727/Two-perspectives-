@@ -12,7 +12,8 @@ You can read everything written about you — but only the person who wrote it c
 | --- | --- |
 | `public/` | The website (HTML, CSS, JavaScript — no build step) |
 | `src/worker.js` | The server code (login, reviews, scores) running on Cloudflare |
-| `config.js` | **The one file you edit:** the two access codes and the adjective lists |
+| `config.js` | **The one file you edit:** the two access codes, the adjective lists and the activity master switches |
+| `src/activities/`, `public/x-*.js` | The three optional activities (Letters, Likes & Dislikes, Quiz) |
 | `wrangler.jsonc` | Tells Cloudflare how to run the site (nothing to edit) |
 | `test/` | Automated tests (`npm test`) |
 
@@ -23,6 +24,24 @@ You can read everything written about you — but only the person who wrote it c
 - Nobody can review themselves, and nobody can edit a review written *about* them. This is enforced by the server, not just hidden in the page.
 - Score = `10 × Positive / (Positive + 1.5 × Negative)`. No adjectives = "Not Rated". The comment never changes the score.
 - Changes appear on the other person's device within a few seconds (no refresh needed).
+
+---
+
+## The three activities (optional extras)
+
+Three extra things to do together, on the home page under **Little extras**:
+
+- **Letters I Never Sent** – write sealed letters (pick a colour and a seal emoji). The other person gets a pop-up, and the words stay hidden until they break the seal. You can delete a letter any time, even after it's been read.
+- **Likes & Dislikes** – free-text lists of what you like and dislike about each other, with a see-saw, ratio and a message. These **never** change the score out of 10.
+- **How Well Do You Know Me?** – make a multiple-choice quiz for the other person; the server scores it. Only the latest result is kept.
+
+### Emergency OFF switches
+Each activity has its own switch, and turning one off never touches the others or the original site (profiles, reviews and scores work exactly as before, even with all three off).
+
+1. **Quick switch:** Settings → **Activities** (either of you can flip it; works instantly for both).
+2. **Master switch:** in `config.js`, set e.g. `letters: false` inside `ACTIVITIES` and commit. That activity is off for everyone and can't be turned on from Settings until you set it back to `true`.
+
+What you wrote is kept while an activity is off and returns when it's switched back on. If the switches can't be read for any reason, all three stay off (the safe default). The activities use their own database tables (names start with `x_`), created automatically the first time they're used.
 
 ---
 
@@ -58,7 +77,7 @@ Go to <https://dash.cloudflare.com/sign-up>, sign up, and confirm your email.
    - **Deploy command:** `npx wrangler deploy` (usually pre-filled)
 5. Click **Save and Deploy**.
 
-Cloudflare builds the site and creates its database automatically. After a minute or two you'll get an address like `https://two-perspectives.YOUR-NAME.workers.dev`.
+Cloudflare builds the site. If it can't find the database, see Troubleshooting ("database isn't connected"). After a minute or two you'll get an address like `https://two-perspectives.YOUR-NAME.workers.dev`.
 
 ### Step 5 — Start using it
 1. Open your address. Click **Continue**.
@@ -92,8 +111,9 @@ Automatic database creation sometimes needs a manual nudge. Do this once:
 **Lost both the password and the recovery code** — there is no email, so it can't be reset from the site. As the owner you can wipe everything and start over: Cloudflare → **D1** → your database → **Console**, then run:
 ```sql
 DELETE FROM sessions; DELETE FROM adjectives; DELETE FROM reviews; DELETE FROM activity; DELETE FROM users; DELETE FROM throttle;
+DELETE FROM x_letters; DELETE FROM x_likes; DELETE FROM x_quiz_results; DELETE FROM x_quiz_questions; DELETE FROM x_quizzes; DELETE FROM x_flags;
 ```
-Both people can then register again (this erases all reviews).
+Both people can then register again (this erases all reviews and activities). If you never used an activity, its `x_` table may not exist yet and that line just shows an error you can ignore.
 
 **Change the access codes or adjective lists later** — edit `config.js` and commit. (Changing codes does not affect people who have already registered.)
 
@@ -113,4 +133,5 @@ Both people can then register again (this erases all reviews).
 npm install
 npx wrangler dev      # opens a local copy with a local database
 npm test              # runs the automated tests (needs Node 22.5 or newer)
+node test/activities.mjs   # tests for the three activities and their switches
 ```

@@ -302,6 +302,17 @@
     return h("span", { class: `chip ${kind} static`, "data-custom": extra ? "1" : null }, word, extra ? h("span", { class: "tag-custom", text: "custom" }) : null);
   }
 
+  // Optional extras (public/activities.js) can fill named slots. If they're missing or
+  // throw, the slot is simply empty and nothing else is affected.
+  function slot(name) {
+    try {
+      const fn = window.TPX && window.TPX.slots && window.TPX.slots[name];
+      return fn ? fn() : null;
+    } catch {
+      return null;
+    }
+  }
+
   // ---------------------------------------------------------- page chrome
   function nav() {
     const link = (href, text) => h("a", { href, class: location.hash.startsWith(href) ? "active" : null, text });
@@ -670,6 +681,7 @@
       h("section", { class: "card card-pad explain" }, h("h3", { text: "How it works" }),
         h("p", { text: "Each of you describes the other with adjectives and a personal comment. The adjectives become a score out of 10 (the comment never changes it). You can read everything written about you, but only the person who wrote it can change it." })),
       h("section", { class: "profiles" }, cards),
+      slot("hub"),
       h("section", { class: "card card-pad" }, h("h3", { text: "Latest updates" }), feed));
   }
 
@@ -1075,6 +1087,7 @@
       h("div", { class: "stack" },
         h("div", { class: "page-head" }, h("h2", { text: "Settings" }), h("p", { class: "muted", text: "Your profile, password and recovery code." })),
         h("section", { class: "card card-pad" }, h("h3", { text: "Name & picture" }), profileForm),
+        slot("settings"),
         h("section", { class: "card card-pad" }, h("h3", { text: "Change password" }), pwForm),
         h("section", { class: "card card-pad" }, h("h3", { text: "Recovery code" }),
           h("p", { class: "muted", text: "Your recovery code is the only way back in if you forget your password. Lost it? Make a new one here." }), rcForm),
@@ -1108,6 +1121,12 @@
     }
     route();
   }
+
+  // Lets the optional activities (public/activities.js) plug in. Nothing here changes how the site works.
+  window.TP = {
+    S, api, h, svg, toast, avatar, busy, textField, formError, timeAgo, show, swap, loadingView, errorView,
+    go, routes, handleAuthLost, token: () => routeToken, setRefresh: (fn) => { current.refresh = fn; },
+  };
 
   start();
 })();

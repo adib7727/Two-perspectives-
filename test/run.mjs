@@ -25,7 +25,7 @@ const section = (t) => console.log(`\n• ${t}`);
 function appCopy(first, second) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tp-test-"));
   fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-  for (const f of fs.readdirSync(path.join(root, "src"))) fs.copyFileSync(path.join(root, "src", f), path.join(dir, "src", f));
+  fs.cpSync(path.join(root, "src"), path.join(dir, "src"), { recursive: true });
   const cfg = fs
     .readFileSync(path.join(root, "config.js"), "utf8")
     .replace(/export const INITIAL_ACCESS_CODE = .*;/, `export const INITIAL_ACCESS_CODE = ${JSON.stringify(first)};`)

@@ -29,3 +29,14 @@ export const NEGATIVE_ADJECTIVES = [
   "Impatient", "Jealous", "Irresponsible", "Moody", "Stubborn", "Forgetful",
   "Dishonest", "Distant", "Controlling",
 ];
+
+// ---------------------------------------------------------------------------
+// Optional activities — emergency master switches.
+// Set one to false and that activity is OFF for everyone (it can't be turned on
+// from Settings until you set it back to true). The original site is never affected.
+// Day to day you can also flip each one in the site: Settings → Activities.
+export const ACTIVITIES = {
+  letters: true, // Letters I Never Sent
+  likes: true, // Things I Like & Dislike About You
+  quiz: true, // How Well Do You Know Me?
+};
