@@ -332,7 +332,15 @@
         h("span", { text: "Two Perspectives" })),
       chrome === "auth" && S.me ? nav() : null);
     const main = h("main", { id: "main", class: "view", tabindex: "-1" }, node);
-    app.replaceChildren(bar, main);
+    let kids = [bar, main];
+    try {
+      // optional sidebar layout (public/x-shell.js); falls back to the classic layout on any problem
+      const wrap = chrome === "auth" && S.me && window.TPX && window.TPX.wrapChrome ? window.TPX.wrapChrome(bar, main, opts) : null;
+      if (wrap) kids = wrap;
+    } catch {
+      kids = [bar, main];
+    }
+    app.replaceChildren(...kids);
     document.title = opts.title ? `${opts.title} · Two Perspectives` : "Two Perspectives";
   }
 

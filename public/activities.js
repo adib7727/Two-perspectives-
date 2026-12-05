@@ -55,6 +55,7 @@
       X.flags = d.flags;
       X.failsafe = !!d.failsafe;
       X.summary = d;
+      if (d.shell) X.shell = d.shell;
       document.dispatchEvent(new CustomEvent("tpx:summary"));
       if (d.flags.letters && d.letters && d.letters.fresh.length) popup(d.letters.fresh);
     } catch (e) {

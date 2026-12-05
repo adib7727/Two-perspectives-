@@ -35,10 +35,17 @@ Three extra things to do together, on the home page under **Little extras**:
 - **Likes & Dislikes** – free-text lists of what you like and dislike about each other, with a see-saw, ratio and a message. These **never** change the score out of 10.
 - **How Well Do You Know Me?** – make a multiple-choice quiz for the other person; the server scores it. Only the latest result is kept.
 
+
+### Owner panel, sidebar and themes
+- The **owner** is person 1 (the one who joined with the initial access code). Only the owner sees **Owner panel**: the activity switches, site default theme and layout, **Remove the second person**, and **Fresh start for everyone**. The server checks this too, so hiding the link isn't the only protection. Risky actions ask for the owner's password again.
+- **Remove the second person** deletes their account and everything connected to them. Registration reopens for the invitation code, so change the invitation code in `config.js` afterwards so the old one can't be reused.
+- Everyone can choose a **theme** (Midnight, Rose, Ocean, Forest, Sunset) and a **layout** (Classic or Sidebar) in Settings, set a **mood**, and use the **notification bell**. **Start fresh** in Settings clears everything *you* wrote (account, name, picture and password stay).
+- The Classic layout is the default and always available as a fallback.
+
 ### Emergency OFF switches
 Each activity has its own switch, and turning one off never touches the others or the original site (profiles, reviews and scores work exactly as before, even with all three off).
 
-1. **Quick switch:** Settings → **Activities** (either of you can flip it; works instantly for both).
+1. **Quick switch:** Owner panel → **Activities** (owner only; works instantly for both).
 2. **Master switch:** in `config.js`, set e.g. `letters: false` inside `ACTIVITIES` and commit. That activity is off for everyone and can't be turned on from Settings until you set it back to `true`.
 
 What you wrote is kept while an activity is off and returns when it's switched back on. If the switches can't be read for any reason, all three stay off (the safe default). The activities use their own database tables (names start with `x_`), created automatically the first time they're used.
@@ -111,7 +118,7 @@ Automatic database creation sometimes needs a manual nudge. Do this once:
 **Lost both the password and the recovery code** — there is no email, so it can't be reset from the site. As the owner you can wipe everything and start over: Cloudflare → **D1** → your database → **Console**, then run:
 ```sql
 DELETE FROM sessions; DELETE FROM adjectives; DELETE FROM reviews; DELETE FROM activity; DELETE FROM users; DELETE FROM throttle;
-DELETE FROM x_letters; DELETE FROM x_likes; DELETE FROM x_quiz_results; DELETE FROM x_quiz_questions; DELETE FROM x_quizzes; DELETE FROM x_flags;
+DELETE FROM x_letters; DELETE FROM x_likes; DELETE FROM x_quiz_results; DELETE FROM x_quiz_questions; DELETE FROM x_quizzes; DELETE FROM x_flags; DELETE FROM x_mood; DELETE FROM x_notes; DELETE FROM x_prefs; DELETE FROM x_site;
 ```
 Both people can then register again (this erases all reviews and activities). If you never used an activity, its `x_` table may not exist yet and that line just shows an error you can ignore.
 

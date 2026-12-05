@@ -169,8 +169,9 @@ section("independent switches");
   const core = await scores(A);
   await A("POST", "/api/x/letters", { body: "kept while off" });
   const lk = await A("POST", "/api/x/likes", { kind: "like", text: "kept while off" });
-  let r = await B("PUT", "/api/x/flags/letters", { on: false });
-  check("either person can switch one off", r.status === 200 && r.data.flags.letters === false && r.data.flags.likes && r.data.flags.quiz, r.data);
+  check("the second person can't use the switches", (await B("PUT", "/api/x/flags/letters", { on: false })).status === 403 && (await A("GET", "/api/x/flags")).data.flags.letters === true);
+  let r = await A("PUT", "/api/x/flags/letters", { on: false });
+  check("the owner can switch one off", r.status === 200 && r.data.flags.letters === false && r.data.flags.likes && r.data.flags.quiz, r.data);
   check("off letters are refused", (await A("GET", "/api/x/letters")).data.error === "activity_off");
   check("off letters can't be written", (await A("POST", "/api/x/letters", { body: "x" })).status === 403);
   check("likes still work with letters off", (await A("GET", "/api/x/likes")).status === 200);
@@ -249,6 +250,67 @@ section("failure isolation");
   check("unreadable switches fail safe to OFF", f.status === 200 && f.data.failsafe === true && !f.data.flags.letters && !f.data.flags.likes && !f.data.flags.quiz, f.data);
   check("activities refused while failsafe", (await c("GET", "/api/x/likes")).status === 403);
   check("original site still works while failsafe", (await c("GET", "/api/dashboard")).status === 200);
+}
+
+
+section("Update A: mood, bell, look, owner tools");
+{
+  const p = await pair(worker, null);
+  const [oid, pid] = (await p.A("GET", "/api/state")).data.profiles.map((x) => x.id);
+  check("owner flag is true only for person 1", (await p.A("GET", "/api/x/flags")).data.owner === true && (await p.B("GET", "/api/x/flags")).data.owner === false);
+  let r = await p.A("PUT", "/api/x/shell/mood", { emoji: "😴", note: "so sleepy" });
+  check("mood saved", r.status === 200);
+  check("bad mood rejected", (await p.A("PUT", "/api/x/shell/mood", { emoji: "<img>" })).status === 400);
+  let sh = (await p.B("GET", "/api/x/summary")).data.shell;
+  check("the other person sees the mood", sh.moods[oid].emoji === "😴" && sh.moods[oid].note === "so sleepy");
+  check("mood change reaches their bell", sh.unread >= 1 && sh.notes[0].text.includes("Ava is feeling"));
+  await p.B("POST", "/api/x/shell/notes/read", {});
+  check("bell can be cleared", (await p.B("GET", "/api/x/summary")).data.shell.unread === 0);
+  await p.A("POST", "/api/x/letters", { body: "hello", theme: "rose", emoji: "💌" });
+  await p.A("POST", "/api/x/quiz", { title: "Q", questions: [{ text: "a?", options: ["x", "y"], correct: 0 }] });
+  check("letters and quizzes notify the other person", (await p.B("GET", "/api/x/summary")).data.shell.notes.map((n) => n.kind).join().includes("letter") && (await p.B("GET", "/api/x/summary")).data.shell.notes.some((n) => n.kind === "quiz"));
+  check("look preferences validated", (await p.B("PUT", "/api/x/shell/prefs", { theme: "hotpink" })).status === 400);
+  await p.B("PUT", "/api/x/shell/prefs", { theme: "ocean", layout: "side" });
+  sh = (await p.B("GET", "/api/x/summary")).data.shell;
+  check("each person has their own look", sh.prefs.theme === "ocean" && sh.prefs.layout === "side" && (await p.A("GET", "/api/x/summary")).data.shell.prefs.theme === null);
+  check("site default is owner-only", (await p.B("PUT", "/api/x/owner/site", { theme: "rose" })).status === 403);
+  await p.A("PUT", "/api/x/owner/site", { theme: "rose", layout: "side" });
+  check("owner sets the site default", (await p.A("GET", "/api/x/summary")).data.shell.site.theme === "rose");
+
+  // own refresh
+  await p.A("PUT", `/api/review/${pid}`, { adjectives: [{ word: "Kind", kind: "pos" }], comment: "mine" });
+  await p.B("PUT", `/api/review/${oid}`, { adjectives: [{ word: "Caring", kind: "pos" }], comment: "theirs" });
+  await p.B("POST", "/api/x/likes", { kind: "like", text: "ben likes" });
+  check("refresh needs the password", (await p.B("POST", "/api/x/me/reset", { password: "nope" })).status === 403);
+  check("refresh works with the password", (await p.B("POST", "/api/x/me/reset", { password: "password2" })).status === 200);
+  const dash = (await p.A("GET", "/api/dashboard")).data.profiles;
+  check("refresh clears only what that person wrote", dash.find((x) => x.id === oid).pos === 0 && dash.find((x) => x.id === pid).pos === 1);
+  check("account, name and login survive a refresh", (await p.B("GET", "/api/state")).data.me.name === "Ben");
+  check("their likes are gone, the other person's letters stay", (await p.A("GET", "/api/x/likes")).data.entries.length === 0 && (await p.B("GET", "/api/x/letters")).data.received.length === 1);
+
+  // owner-only tools
+  check("second person can't remove the owner", (await p.B("POST", "/api/x/owner/remove-partner", { password: "password2", confirmName: "Ava" })).status === 403);
+  check("second person can't wipe everything", (await p.B("POST", "/api/x/owner/fresh", { password: "password2" })).status === 403);
+  check("remove needs the exact name", (await p.A("POST", "/api/x/owner/remove-partner", { password: "password1", confirmName: "Bob" })).status === 400);
+  check("remove needs the password", (await p.A("POST", "/api/x/owner/remove-partner", { password: "x", confirmName: "Ben" })).status === 403);
+  await p.B("PUT", `/api/review/${oid}`, { adjectives: [{ word: "Caring", kind: "pos" }], comment: "again" });
+  r = await p.A("POST", "/api/x/owner/remove-partner", { password: "password1", confirmName: "ben" });
+  check("owner removes the second person", r.status === 200 && r.data.removed === "Ben", r);
+  check("they are logged out at once", (await p.B("GET", "/api/dashboard")).status === 401);
+  const st = (await p.A("GET", "/api/state")).data;
+  check("only the owner remains and registration reopens", st.profiles.length === 1 && st.phase === "second", st);
+  const dash2 = (await p.A("GET", "/api/dashboard")).data.profiles;
+  check("everything about them is gone, including reviews of them", dash2.length === 1 && dash2[0].pos === 0 && (await p.A("GET", "/api/x/letters")).data.sent.length === 0 && (await p.A("GET", "/api/x/quiz")).data.mine.length === 0);
+  const N = client(worker, p.env, "10.0.0.3");
+  check("the old invitation code lets a new person in", (await N("POST", "/api/register", { code: "second-code-2", name: "Cara", password: "password3" })).status === 201);
+  const cara = (await p.A("GET", "/api/state")).data.profiles.find((x) => x.name === "Cara");
+  check("the new person starts clean", cara && (await N("GET", "/api/x/letters")).data.received.length === 0 && (await N("GET", "/api/x/summary")).data.shell.notes.length === 0);
+
+  // owner fresh start
+  await p.A("PUT", `/api/review/${cara.id}`, { adjectives: [{ word: "Kind", kind: "pos" }], comment: "x" });
+  await N("POST", "/api/x/likes", { kind: "like", text: "z" });
+  check("fresh start needs the owner's password", (await p.A("POST", "/api/x/owner/fresh", { password: "bad" })).status === 403);
+  check("fresh start wipes everything but keeps both accounts", (await p.A("POST", "/api/x/owner/fresh", { password: "password1" })).status === 200 && (await p.A("GET", "/api/state")).data.profiles.length === 2 && (await p.A("GET", "/api/x/likes")).data.entries.length === 0 && (await scores(p.A)).includes("null"));
 }
 
 console.log(`\n${failed ? "FAILED" : "ALL GOOD"} — ${passed} passed, ${failed} failed`);

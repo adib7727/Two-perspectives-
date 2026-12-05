@@ -18,7 +18,14 @@ export async function summary({ db, me }) {
     .prepare("SELECT COUNT(*) AS n FROM x_quizzes q JOIN x_quiz_results r ON r.quiz_id = q.id WHERE q.creator_id = ?")
     .bind(me.id)
     .first();
-  return { toTake: todo.n, resultsOnMine: mineDone.n };
+  const last = await db
+    .prepare("SELECT q.title, r.score, r.total, r.taker_id, r.taken_at FROM x_quiz_results r JOIN x_quizzes q ON q.id = r.quiz_id ORDER BY r.taken_at DESC LIMIT 1")
+    .first();
+  return {
+    toTake: todo.n,
+    resultsOnMine: mineDone.n,
+    latest: last ? { title: last.title, score: last.score, total: last.total, takerId: last.taker_id, at: last.taken_at } : null,
+  };
 }
 
 const str = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -64,7 +71,7 @@ function saveStatements(db, quizId, questions) {
   );
 }
 
-export async function handle({ db, me, other, sub, method, request, json, HttpError, readJson }) {
+export async function handle({ db, me, other, sub, method, request, json, HttpError, readJson, notify }) {
   const notFound = () => new HttpError(404, "not_found", "That quiz isn't here any more.");
 
   if (sub === "" && method === "GET") {
@@ -98,6 +105,7 @@ export async function handle({ db, me, other, sub, method, request, json, HttpEr
     const res = await db.prepare("INSERT INTO x_quizzes (creator_id, title, created_at, updated_at) VALUES (?, ?, ?, ?)").bind(me.id, title, now, now).run();
     const id = res.meta.last_row_id;
     await db.batch(saveStatements(db, id, questions));
+    notify && (await notify(other.id, "quiz", `${me.name} made a quiz for you: “${title}”`, "#/x/quiz"));
     return json({ ok: true, id }, 201);
   }
 
@@ -154,6 +162,7 @@ export async function handle({ db, me, other, sub, method, request, json, HttpEr
       .prepare("INSERT OR REPLACE INTO x_quiz_results (quiz_id, taker_id, score, total, answers_json, taken_at) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(id, me.id, score, questions.length, JSON.stringify(answers), Date.now())
       .run();
+    notify && (await notify(quiz.creator_id, "quiz-result", `${me.name} scored ${score}/${questions.length} on “${quiz.title}”`, `#/x/quiz/${id}`));
     return json({ ok: true, result: resultOf(await db.prepare("SELECT * FROM x_quiz_results WHERE quiz_id = ?").bind(id).first(), questions) });
   }
   return null;

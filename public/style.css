@@ -28,8 +28,8 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--text);
   background:
-    radial-gradient(900px 500px at 8% -10%, rgba(139, 123, 255, 0.18), transparent 60%),
-    radial-gradient(800px 500px at 100% 0%, rgba(53, 212, 232, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 8% -10%, var(--glow1, rgba(139, 123, 255, 0.18)), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, var(--glow2, rgba(53, 212, 232, 0.12)), transparent 60%),
     var(--bg);
   background-attachment: fixed;
   line-height: 1.5;

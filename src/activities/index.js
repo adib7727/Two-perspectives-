@@ -61,6 +61,23 @@ export async function readFlags(db) {
   }
 }
 
+// Bell notifications. Never throws: a notification problem must not break the action that caused it.
+async function notify(db, userId, kind, text, link) {
+  try {
+    const s = await import("./shell.js");
+    await once(db, "shell", () => s.ensure(db));
+    await s.notify(db, userId, kind, text, link);
+  } catch (e) {
+    console.error("notify failed", e);
+  }
+}
+
+async function loadShell(db, file) {
+  const mod = await import(file === "owner" ? "./owner.js" : "./shell.js");
+  if (file !== "owner") await once(db, "shell", () => mod.ensure(db));
+  return mod;
+}
+
 async function load(db, key) {
   const mod = await LOADERS[key]();
   await once(db, key, () => mod.ensure(db));
@@ -73,11 +90,12 @@ export async function handleActivityApi(ctx) {
     const { flags, master, failsafe } = await readFlags(db);
     const sub = path.replace(/^\/api\/x/, "");
 
-    if (sub === "/flags" && method === "GET") return json({ flags, master, failsafe });
+    if (sub === "/flags" && method === "GET") return json({ flags, master, failsafe, owner: me.slot === 1 });
 
     let m = sub.match(/^\/flags\/(letters|likes|quiz)$/);
     if (m && method === "PUT") {
       const body = await ctx.readJson(ctx.request);
+      if (me.slot !== 1) throw new HttpError(403, "owner_only", "Only the owner can switch activities on or off.");
       if (typeof body.on !== "boolean") throw new HttpError(400, "bad_request", "That request wasn't understood.");
       if (failsafe) throw new HttpError(503, "switch_unavailable", "The switches can't be reached right now. Try again in a moment.");
       if (!master[m[1]])
@@ -90,10 +108,16 @@ export async function handleActivityApi(ctx) {
     }
 
     const other = await db.prepare("SELECT id, name FROM users WHERE id <> ? ORDER BY slot LIMIT 1").bind(me.id).first();
-    const sctx = { ...ctx, other: other || null };
+    const sctx = { ...ctx, other: other || null, notify: (uid, kind, text, link) => notify(db, uid, kind, text, link) };
 
     if (sub === "/summary" && method === "GET") {
       const out = { flags, failsafe };
+      try {
+        out.shell = await (await loadShell(db, "shell")).summary(sctx);
+      } catch (e) {
+        console.error("shell summary failed", e);
+        out.shell = null;
+      }
       for (const k of KEYS) {
         if (!flags[k]) continue;
         try {
@@ -104,6 +128,18 @@ export async function handleActivityApi(ctx) {
         }
       }
       return json(out);
+    }
+
+    // mood, bell, look preferences, owner tools, "start fresh" (not switchable activities)
+    m = sub.match(/^\/(shell|owner|me)(\/.*)?$/);
+    if (m) {
+      const group = m[1];
+      const rest = m[2] || "";
+      const useShell = group === "shell" || (group === "owner" && rest === "/site");
+      const mod = await loadShell(db, useShell ? "shell" : "owner");
+      const res = await mod.handle({ ...sctx, group, sub: rest });
+      if (res) return res;
+      throw new HttpError(404, "not_found", "Not found.");
     }
 
     m = sub.match(/^\/(letters|likes|quiz)(\/.*)?$/);

@@ -16,7 +16,7 @@ export async function summary({ db }) {
 
 const clean = (v) => String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, L.text);
 
-export async function handle({ db, me, other, sub, method, request, json, HttpError, readJson }) {
+export async function handle({ db, me, other, sub, method, request, json, HttpError, readJson, notify }) {
   if (sub === "" && method === "GET") {
     const { results } = await db.prepare("SELECT * FROM x_likes ORDER BY created_at DESC, id DESC").all();
     return json({
@@ -40,6 +40,7 @@ export async function handle({ db, me, other, sub, method, request, json, HttpEr
       .prepare("INSERT INTO x_likes (author_id, about_id, kind, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(me.id, other.id, b.kind, text, now, now)
       .run();
+    notify && (await notify(other.id, "likes", `${me.name} added something to your Likes & Dislikes`, "#/x/likes"));
     return json({ ok: true, id: res.meta.last_row_id }, 201);
   }
 

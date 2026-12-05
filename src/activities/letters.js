@@ -25,7 +25,7 @@ export async function summary({ db, me }) {
 
 const clean = (v, max) => String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
 
-export async function handle({ db, me, other, sub, method, request, json, HttpError, readJson }) {
+export async function handle({ db, me, other, sub, method, request, json, HttpError, readJson, notify }) {
   if (sub === "" && method === "GET") {
     const rec = await db.prepare("SELECT * FROM x_letters WHERE recipient_id = ? ORDER BY created_at DESC, id DESC").bind(me.id).all();
     const sent = await db.prepare("SELECT * FROM x_letters WHERE sender_id = ? ORDER BY created_at DESC, id DESC").bind(me.id).all();
@@ -61,6 +61,7 @@ export async function handle({ db, me, other, sub, method, request, json, HttpEr
       .prepare("INSERT INTO x_letters (sender_id, recipient_id, title, body, theme, emoji, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .bind(me.id, other.id, title, body, theme, emoji, Date.now())
       .run();
+    notify && (await notify(other.id, "letter", `${me.name} sent you a sealed letter`, "#/x/letters"));
     return json({ ok: true, id: res.meta.last_row_id }, 201);
   }
 

@@ -643,7 +643,10 @@ async function handleApi(request, env, url) {
       console.error("activities failed to load", e);
       throw new HttpError(503, "activities_unavailable", "The extra activities are unavailable right now. The rest of the site is fine.");
     }
-    return activities.handleActivityApi({ request, db, me: user, path, method, json, HttpError, readJson });
+    return activities.handleActivityApi({
+      request, db, me: user, path, method, json, HttpError, readJson,
+      checkPassword, throttleCheck, throttleFail, throttleClear,
+    });
   }
 
   throw new HttpError(404, "not_found", "Not found.");
