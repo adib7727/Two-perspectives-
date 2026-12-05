@@ -184,7 +184,7 @@
       h("div", { class: "lt-paper-peek" }), h("div", { class: "lt-env-flap" }), prevSeal,
       h("div", { class: "lt-env-label" }, h("strong", { text: `To ${other.name}` }), h("span", { text: "Sealed until they open it" })));
     const sync = () => {
-      prev.className = prev.className.replace(/t-\w+/, `t-${st.theme}`);
+      data.themes.forEach((t) => prev.classList.toggle(`t-${t}`, t === st.theme));
       prevSeal.firstChild.textContent = st.emoji;
       swatches.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === st.theme)));
       emojis.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === st.emoji)));
